@@ -1,0 +1,6 @@
+import bcrypt from 'bcryptjs';
+import {User} from '../models/index.js';
+import {session,token} from '../middleware/auth.js';
+import {societyNames} from '../data/societies.js';
+export async function signup(req,res){const {name,email,password,role,society}=req.body;const key=String(email||'').trim().toLowerCase();if(!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*uol\.edu\.pk$/i.test(key)||typeof name!=='string'||name.trim().length<2||typeof password!=='string'||password.length<8||!['student','organizer'].includes(role)||(role==='organizer'&&!societyNames.includes(society)))return res.status(400).json({error:'Invalid account details.'});if(await User.exists({email:key}))return res.status(409).json({error:'Account already exists.'});const u=await User.create({email:key,name:name.trim(),role,society:role==='organizer'?society:null,passwordHash:await bcrypt.hash(password,12)});res.json({user:session(u),token:token(u)});}
+export async function login(req,res){const u=await User.findOne({email:String(req.body.email||'').trim().toLowerCase()});if(!u||typeof req.body.password!=='string'||!await bcrypt.compare(req.body.password,u.passwordHash))return res.status(401).json({error:'Incorrect email or password.'});res.json({user:session(u),token:token(u)});}
